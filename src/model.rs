@@ -57,15 +57,6 @@ pub struct ThemeOverride {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ActionTarget {
-    pub id: String,
-    #[serde(default)]
-    pub webhook: Option<String>,
-    #[serde(default)]
-    pub payload: Option<serde_json::Value>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct NotchSpec {
     pub title: String,
     #[serde(default)]

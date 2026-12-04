@@ -77,7 +77,7 @@ pub fn view(spec: &ProgressBarSpec, t: &VirtualTheme) -> El {
                         } else {
                             format!("{:.0}%", pct * 100.0)
                         })
-                        .font(type_::LABEL)
+                        .font(type_::LABEL.mono())
                         .color(t.text),
                     ),
             ),

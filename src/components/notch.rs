@@ -23,6 +23,7 @@ pub fn view(spec: &NotchSpec, t: &VirtualTheme, _cx: &mut Cx<SurfaceViewState>) 
             if let ComponentSpec::Notch(ref mut n) = s.spec.component {
                 n.expanded = !n.expanded;
             }
+            s.sync_to_store();
         });
 
     if let Some(icon_name) = &spec.icon {
@@ -43,7 +44,7 @@ pub fn view(spec: &NotchSpec, t: &VirtualTheme, _cx: &mut Cx<SurfaceViewState>) 
                 .radius(10.0)
                 .fill(t.accent_soft)
                 .border(1.0, t.accent.alpha(0.35))
-                .child(text(badge.clone()).font(type_::LABEL).color(t.accent)),
+                .child(text(badge.clone()).font(type_::LABEL.mono()).color(t.accent)),
         );
     }
 

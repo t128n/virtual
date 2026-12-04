@@ -47,9 +47,8 @@ impl SurfaceStore {
     }
 
     pub fn set_on_change(&self, cb: Arc<dyn Fn() + Send + Sync>) {
-        if let Ok(mut guard) = self.inner.lock() {
-            guard.on_change = Some(cb);
-        }
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        guard.on_change = Some(cb);
     }
 
     fn notify_change(guard: &Inner) {
@@ -58,8 +57,7 @@ impl SurfaceStore {
         }
     }
 
-    pub fn upsert(&self, id: String, spec: SurfaceSpec) -> SurfaceSummary {
-        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+    fn insert_with_revision(guard: &mut Inner, id: String, spec: SurfaceSpec) -> SurfaceSummary {
         guard.next_rev += 1;
         let revision = guard.next_rev;
         let expires_at = spec
@@ -77,8 +75,13 @@ impl SurfaceStore {
             id: id.clone(),
             revision,
         });
-        Self::notify_change(&guard);
+        Self::notify_change(guard);
         SurfaceSummary { id, spec, revision }
+    }
+
+    pub fn upsert(&self, id: String, spec: SurfaceSpec) -> SurfaceSummary {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        Self::insert_with_revision(&mut guard, id, spec)
     }
 
     pub fn patch(&self, id: &str, patch: SurfacePatch) -> Option<SurfaceSummary> {
@@ -98,29 +101,7 @@ impl SurfaceStore {
         if let Some(c) = patch.component {
             spec.component = c;
         }
-        guard.next_rev += 1;
-        let revision = guard.next_rev;
-        let expires_at = spec
-            .ttl_ms
-            .map(|ms| Instant::now() + Duration::from_millis(ms));
-        guard.surfaces.insert(
-            id.to_string(),
-            StoredSurface {
-                spec: spec.clone(),
-                revision,
-                expires_at,
-            },
-        );
-        let _ = guard.events.send(VirtualEvent::SurfaceUpserted {
-            id: id.to_string(),
-            revision,
-        });
-        Self::notify_change(&guard);
-        Some(SurfaceSummary {
-            id: id.to_string(),
-            spec,
-            revision,
-        })
+        Some(Self::insert_with_revision(&mut guard, id.to_string(), spec))
     }
 
     pub fn get(&self, id: &str) -> Option<SurfaceSummary> {
@@ -192,21 +173,19 @@ impl SurfaceStore {
     }
 
     pub fn emit_action(&self, surface_id: &str, action_id: &str) {
-        if let Ok(guard) = self.inner.lock() {
-            let _ = guard.events.send(VirtualEvent::ActionTriggered {
-                surface_id: surface_id.to_string(),
-                action_id: action_id.to_string(),
-            });
-        }
+        let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = guard.events.send(VirtualEvent::ActionTriggered {
+            surface_id: surface_id.to_string(),
+            action_id: action_id.to_string(),
+        });
     }
 
     pub fn emit_dismissed(&self, surface_id: &str, reason: &str) {
-        if let Ok(guard) = self.inner.lock() {
-            let _ = guard.events.send(VirtualEvent::SurfaceDismissed {
-                id: surface_id.to_string(),
-                reason: reason.to_string(),
-            });
-        }
+        let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = guard.events.send(VirtualEvent::SurfaceDismissed {
+            id: surface_id.to_string(),
+            reason: reason.to_string(),
+        });
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<VirtualEvent> {

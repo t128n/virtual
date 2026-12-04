@@ -10,6 +10,10 @@ use crate::theme::VirtualTheme;
 use super::SurfaceViewState;
 
 pub fn view(spec: &SidebarSpec, t: &VirtualTheme, _cx: &mut Cx<SurfaceViewState>) -> El {
+    view_static(spec, t)
+}
+
+pub fn view_static(spec: &SidebarSpec, t: &VirtualTheme) -> El {
     let toggle_icon = match (&spec.side, spec.collapsed) {
         (Edge::Right, true) | (Edge::Left, false) => "chevron-left",
         _ => "chevron-right",
@@ -27,6 +31,7 @@ pub fn view(spec: &SidebarSpec, t: &VirtualTheme, _cx: &mut Cx<SurfaceViewState>
             if let ComponentSpec::Sidebar(ref mut sb) = s.spec.component {
                 sb.collapsed = !sb.collapsed;
             }
+            s.sync_to_store();
         })
         .child(render_icon(toggle_icon, 14.0, t.text_secondary));
 
@@ -126,7 +131,7 @@ fn render_row(r: &SidebarRow, t: &VirtualTheme) -> El {
                         .w_full()
                         .justify_between()
                         .child(text(label.clone()).font(type_::LABEL).color(t.text_secondary))
-                        .child(text(format!("{:.0}%", pct * 100.0)).font(type_::LABEL).color(t.text)),
+                        .child(text(format!("{:.0}%", pct * 100.0)).font(type_::LABEL.mono()).color(t.text)),
                 )
                 .child(
                     row()

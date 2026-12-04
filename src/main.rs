@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 
 use clap::Parser;
-use virtual_core::app::{is_rune_tooling_invocation, run_daemon, run_showcase};
-use virtual_core::cli::{Cli, Command};
+use virtual_core::app::{is_rune_tooling_invocation, run_daemon};
+use virtual_core::cli::{Cli, Command, ServeArgs};
 use virtual_core::model::SurfaceSpec;
+use virtual_core::showcase::run_showcase;
 use virtual_core::store::SurfaceStore;
 
 fn preload_config(store: &SurfaceStore, path: &std::path::Path) -> Result<(), String> {
@@ -35,21 +36,18 @@ fn run_cli_client(cmd: Command) -> Result<(), String> {
 
     rt.block_on(async move {
         match cmd {
-            Command::List { url, token } => {
-                let resp = auth_header(client.get(format!("{url}/v1/surfaces")), token.as_deref())
-                    .send()
-                    .await
-                    .map_err(|e| e.to_string())?;
-                let text = resp.text().await.map_err(|e| e.to_string())?;
-                println!("{text}");
+            Command::List(c) => {
+                let resp = auth_header(
+                    client.get(format!("{}/v1/surfaces", c.url)),
+                    c.token.as_deref(),
+                )
+                .send()
+                .await
+                .map_err(|e| e.to_string())?;
+                println!("{}", resp.text().await.map_err(|e| e.to_string())?);
                 Ok(())
             }
-            Command::Put {
-                id,
-                json,
-                url,
-                token,
-            } => {
+            Command::Put { id, json, client: c } => {
                 let body = if let Some(path) = json.strip_prefix('@') {
                     std::fs::read_to_string(path).map_err(|e| e.to_string())?
                 } else {
@@ -58,8 +56,10 @@ fn run_cli_client(cmd: Command) -> Result<(), String> {
                 let parsed: serde_json::Value =
                     serde_json::from_str(&body).map_err(|e| format!("invalid JSON: {e}"))?;
                 let resp = auth_header(
-                    client.put(format!("{url}/v1/surfaces/{id}")).json(&parsed),
-                    token.as_deref(),
+                    client
+                        .put(format!("{}/v1/surfaces/{id}", c.url))
+                        .json(&parsed),
+                    c.token.as_deref(),
                 )
                 .send()
                 .await
@@ -72,10 +72,10 @@ fn run_cli_client(cmd: Command) -> Result<(), String> {
                 println!("{text}");
                 Ok(())
             }
-            Command::Rm { id, url, token } => {
+            Command::Rm { id, client: c } => {
                 let resp = auth_header(
-                    client.delete(format!("{url}/v1/surfaces/{id}")),
-                    token.as_deref(),
+                    client.delete(format!("{}/v1/surfaces/{id}", c.url)),
+                    c.token.as_deref(),
                 )
                 .send()
                 .await
@@ -85,20 +85,33 @@ fn run_cli_client(cmd: Command) -> Result<(), String> {
                 }
                 Ok(())
             }
-            Command::Events { url, token } => {
-                let mut resp =
-                    auth_header(client.get(format!("{url}/v1/events")), token.as_deref())
-                        .send()
-                        .await
-                        .map_err(|e| e.to_string())?;
+            Command::Events(c) => {
+                let mut resp = auth_header(
+                    client.get(format!("{}/v1/events", c.url)),
+                    c.token.as_deref(),
+                )
+                .send()
+                .await
+                .map_err(|e| e.to_string())?;
                 while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
                     print!("{}", String::from_utf8_lossy(&chunk));
                 }
                 Ok(())
             }
-            Command::Serve { .. } => unreachable!(),
+            Command::Serve(_) => unreachable!(),
         }
     })
+}
+
+fn start_serve(args: ServeArgs) {
+    let store = SurfaceStore::new();
+    if let Some(cfg) = &args.config
+        && let Err(e) = preload_config(&store, cfg)
+    {
+        eprintln!("virtual: {e}");
+        std::process::exit(1);
+    }
+    run_daemon(args.listen, args.token, store);
 }
 
 fn main() {
@@ -109,30 +122,8 @@ fn main() {
 
     let cli = Cli::parse();
     match cli.command {
-        None => {
-            let store = SurfaceStore::new();
-            if let Some(cfg) = &cli.config
-                && let Err(e) = preload_config(&store, cfg)
-            {
-                eprintln!("virtual: {e}");
-                std::process::exit(1);
-            }
-            run_daemon(cli.listen, cli.token, store);
-        }
-        Some(Command::Serve {
-            listen,
-            token,
-            config,
-        }) => {
-            let store = SurfaceStore::new();
-            if let Some(cfg) = &config
-                && let Err(e) = preload_config(&store, cfg)
-            {
-                eprintln!("virtual: {e}");
-                std::process::exit(1);
-            }
-            run_daemon(listen, token, store);
-        }
+        None => start_serve(cli.serve),
+        Some(Command::Serve(args)) => start_serve(args),
         Some(other) => {
             if let Err(e) = run_cli_client(other) {
                 eprintln!("virtual: {e}");

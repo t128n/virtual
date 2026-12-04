@@ -10,6 +10,10 @@ use crate::theme::VirtualTheme;
 use super::SurfaceViewState;
 
 pub fn view(spec: &FlyoutMenuSpec, t: &VirtualTheme, _cx: &mut Cx<SurfaceViewState>) -> El {
+    view_static(spec, t)
+}
+
+pub fn view_static(spec: &FlyoutMenuSpec, t: &VirtualTheme) -> El {
     let mut menu = col()
         .key("flyout-surface")
         .w_full()
@@ -68,7 +72,7 @@ pub fn view(spec: &FlyoutMenuSpec, t: &VirtualTheme, _cx: &mut Cx<SurfaceViewSta
                 if let Some(sc) = shortcut {
                     row_el = row_el.child(
                         text(sc.clone())
-                            .font(type_::LABEL)
+                            .font(type_::LABEL.mono())
                             .color(t.text_muted),
                     );
                 }

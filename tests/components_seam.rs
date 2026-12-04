@@ -53,6 +53,15 @@ fn notch_toggles_expanded_on_click_and_emits_action_event() {
     rt.pointer_up(ax, ay);
     rt.frame(1.0 / 60.0);
 
+    let ev_upsert = rx.try_recv().expect("sync_to_store should emit SurfaceUpserted");
+    assert_eq!(
+        ev_upsert,
+        VirtualEvent::SurfaceUpserted {
+            id: "meeting".into(),
+            revision: 1,
+        }
+    );
+
     let ev = rx.try_recv().expect("action event should be emitted");
     assert_eq!(
         ev,

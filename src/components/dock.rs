@@ -10,6 +10,10 @@ use crate::theme::VirtualTheme;
 use super::SurfaceViewState;
 
 pub fn view(spec: &DockSpec, t: &VirtualTheme, _cx: &mut Cx<SurfaceViewState>) -> El {
+    view_static(spec, t)
+}
+
+pub fn view_static(spec: &DockSpec, t: &VirtualTheme) -> El {
     let mut container = if spec.vertical {
         col().key("dock-surface")
     } else {

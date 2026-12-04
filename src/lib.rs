@@ -7,5 +7,6 @@ pub mod components;
 pub mod geometry;
 pub mod icons;
 pub mod model;
+pub mod showcase;
 pub mod store;
 pub mod theme;
