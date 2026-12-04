@@ -1,0 +1,35 @@
+[package]
+name = "virtual"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Always-on-top scriptable screen overlay built on Rune"
+
+[lib]
+name = "virtual_core"
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", branch = "dev", default-features = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+clap = { version = "4", features = ["derive", "env"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+http = "1"
+
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", branch = "dev" }
+naga = { git = "https://github.com/anomalyco/rune", branch = "dev" }
+winit = { git = "https://github.com/anomalyco/rune", branch = "dev" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", branch = "dev" }
+parley_engine = { git = "https://github.com/anomalyco/rune", branch = "dev" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", branch = "dev" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", branch = "dev" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", branch = "dev" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", branch = "dev" }
